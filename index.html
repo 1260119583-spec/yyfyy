@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>信用违约互换 (CDS) 深度研报与动态推演</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --danger: #ef4444;
+            --success: #10b981;
+            --text-main: #e2e8f0; 
+            --text-light: #94a3b8;
+            --gold-light: #fde047;
+            --gold-main: #eab308;
+            --gold-dark: #ca8a04;
+            /* 提取自上传图片的亮黄色 (大标题) */
+            --title-yellow: #ffdf4d; 
+            /* 提取自上传图片的标签亮黄色 */
+            --tag-yellow: #ffd93b;
+            --subtitle-gold: #d9a04f;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', "Helvetica Neue", Arial, sans-serif;
+            color: var(--text-main);
+            line-height: 1.8;
+            overflow-x: hidden;
+            background-color: #050505; /* 深邃星空黑 */
+            position: relative; 
+        }
+
+        /* 右上角水印专属样式 */
+        .watermark {
+            position: fixed; 
+            top: 25px;
+            right: 30px;
+            color: var(--title-yellow); 
+            font-weight: bold; 
+            font-size: 1.15rem; 
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 1px;
+            z-index: 1000; 
+            pointer-events: none; 
+            text-shadow: 0 2px 6px rgba(0,0,0,0.8); 
+        }
+
+        /* 动态 Canvas 背景 */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* 内容层 */
+        .content-wrapper {
+            position: relative;
+            z-index: 10;
+            padding-bottom: 5rem;
+        }
+
+        .hero {
+            padding: 6rem 2rem 4rem;
+            text-align: center;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+        }
+
+        .hero h1 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            letter-spacing: 2px;
+            color: var(--title-yellow);
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            color: var(--subtitle-gold);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* 玻璃拟物化卡片 + 悬停金边效果 */
+        .article-card {
+            background: rgba(20, 20, 25, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 3rem;
+            margin-bottom: 2.5rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 光标悬停时边框呈现金色，并伴随发光和上浮 */
+        .article-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--tag-yellow);
+            box-shadow: 0 10px 30px -5px rgba(255, 217, 59, 0.2), 
+                        inset 0 0 15px rgba(255, 217, 59, 0.05);
+        }
+
+        /* 金色主题文字 */
+        .article-card h2 {
+            font-size: 1.8rem;
+            color: var(--gold-main);
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .article-card h2::before {
+            content: "";
+            display: inline-block;
+            width: 6px;
+            height: 24px;
+            background: linear-gradient(to bottom, var(--gold-light), var(--gold-dark));
+            margin-right: 12px;
+            border-radius: 3px;
+        }
+
+        .article-card p {
+            margin-bottom: 1.2rem;
+            text-align: justify;
+            font-size: 1.05rem;
+        }
+        
+        .article-card strong { color: var(--gold-light); }
+
+        /* 动态胶囊小标签 */
+        .tag-container {
+            margin-top: 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .tag {
+            display: inline-block;
+            border: 1px solid var(--tag-yellow);
+            color: var(--tag-yellow);
+            background: rgba(255, 217, 59, 0.1);
+            border-radius: 20px;
+            padding: 4px 16px;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+        }
+
+        .tag:hover {
+            background: rgba(255, 217, 59, 0.25);
+            color: var(--title-yellow);
+            border-color: var(--title-yellow);
+        }
+
+        /* 交互模拟器专区 */
+        .simulator-section {
+            background: rgba(20, 20, 25, 0.7);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 3rem;
+            margin-top: 4rem;
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            transition: all 0.4s ease;
+        }
+
+        .simulator-section:hover {
+            border-color: var(--tag-yellow);
+            box-shadow: 0 15px 40px rgba(255, 217, 59, 0.15);
+        }
+
+        .simulator-header { text-align: center; margin-bottom: 3rem; }
+        .simulator-header h2 { font-size: 2.2rem; color: var(--gold-main); }
+
+        .calc-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 3rem; }
+
+        /* 左侧输入面板 */
+        .control-panel {
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 2rem;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .control-panel h3 {
+            margin-bottom: 1.5rem; font-size: 1.3rem; border-bottom: 1px solid #334155; padding-bottom: 0.75rem; color: var(--gold-light);
+        }
+
+        .input-group { margin-bottom: 2rem; }
+        .input-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-weight: 500; }
+        .value-display { color: var(--gold-main); font-family: monospace; font-size: 1.2rem; }
+
+        input[type="number"] {
+            width: 100%; padding: 0.8rem; border-radius: 8px; border: 1px solid #475569;
+            background: #1e293b; color: white; font-size: 1.1rem; font-family: monospace; transition: border-color 0.3s;
+        }
+        input[type="number"]:focus { outline: none; border-color: var(--tag-yellow); }
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--tag-yellow); }
+
+        /* 右侧公式面板 */
+        .formula-panel { display: flex; flex-direction: column; gap: 1.5rem; }
+
+        .calc-card {
+            background: rgba(255, 255, 255, 0.95); border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem;
+            position: relative; overflow: hidden;
+        }
+        .calc-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; }
+        .card-blue::before { background: var(--primary); }
+        .card-green::before { background: var(--success); }
+        .card-red::before { background: var(--danger); }
+
+        .calc-title { font-size: 1.15rem; font-weight: 600; color: #0f172a; margin-bottom: 1rem; }
+        
+        .formula-box {
+            background: #f8fafc; padding: 1.2rem; border-radius: 8px;
+            font-family: 'Courier New', Courier, monospace; font-size: 1rem; border: 1px dashed #cbd5e1;
+        }
+        .formula-base { margin-bottom: 0.8rem; color: var(--text-light); font-size: 0.9rem; }
+        .formula-dynamic {
+            font-weight: bold; color: #1e293b; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+        }
+        
+        .highlight-res { font-size: 1.5rem; padding: 0.4rem 1rem; border-radius: 8px; color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .res-blue { background: var(--primary); }
+        .res-green { background: var(--success); }
+        .res-red { background: var(--danger); }
+
+        @media (max-width: 900px) { .calc-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <div class="watermark">Made by YYF</div>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="content-wrapper">
+        <header class="hero">
+            <h1>信用违约互换 (CDS) 深度解析</h1>
+            <p>游离于传统监管之外的金融创新，从风险避风港到系统性危机的放大器</p>
+        </header>
+
+        <div class="container">
+            <section class="article-card">
+                <h2>一、 什么是信用违约互换 (CDS)？</h2>
+                <p>信用违约互换（Credit Default Swap）是现代金融市场上最核心的信用衍生工具。简而言之，它是一份针对“债务违约风险”的金融保险单。交易涉及保护买方与保护卖方。买方定期向卖方支付一笔被称为 <strong>CDS 利差 (Spread)</strong> 的费用；作为交换，如果底层债务人（如某家公司）发生违约，卖方必须赔偿买方的损失。</p>
+                <p>CDS 最具争议的特性在于允许<strong>“裸买空”（Naked CDS）</strong>。在传统保险中，你不能为邻居的房子买火灾险以期获利。但在 CDS 市场中，即便你手里没有持有该公司的任何债券，依然可以买入它的 CDS 看空合约。这种机制打破了物理资产的限制，使得衍生品市场的名义本金可以成倍放大金融系统的杠杆与风险。</p>
+                <div class="tag-container">
+                    <span class="tag">金融保险单</span>
+                    <span class="tag">裸买空机制</span>
+                    <span class="tag">杠杆放大器</span>
+                </div>
+            </section>
+
+            <section class="article-card">
+                <h2>二、 产生的背景与历史渊源</h2>
+                <p>1994年，摩根大通（J.P. Morgan）的衍生品团队首创了现代意义上的 CDS。其直接诱因是石油巨头埃克森因“瓦尔迪兹号”漏油事件向摩根大通申请了 48 亿美元的备用信贷。在《巴塞尔协议》的严苛监管下，这笔巨额贷款要求摩根大通留存庞大的资本准备金，极大影响了资本效率。</p>
+                <p>为了<strong>释放资本金</strong>，银行家们将这笔贷款纯粹的“违约风险”剥离出来，卖给了欧洲复兴开发银行。摩根大通支付保费转移风险后，在账面上将该资产风险权重降至极低，瞬间释放了数亿美元的资本。这种“将信用风险单独打包交易”的创新随后演变为 BISTRO 信托，成为了庞大的资产证券化和 CDO 市场的底层基石。</p>
+                <div class="tag-container">
+                    <span class="tag">摩根大通首创</span>
+                    <span class="tag">释放资本金</span>
+                    <span class="tag">资产证券化基石</span>
+                </div>
+            </section>
+
+            <section class="article-card">
+                <h2>三、 运作方式与交割机制</h2>
+                <p>CDS 的日常运作依赖国际掉期与衍生工具协会（ISDA）的标准化主协议。合约理赔需触发明确的<strong>“信用事件”</strong>，如破产、拒付本息或不利的债务重组。早期交割依赖“实物交割”，即买方把违约的实体债券按面值交给卖方换取现金。</p>
+                <p>然而，随着“裸买空”盛行，衍生品规模远超实体债券总额。违约发生时，市场上根本没有足够债券供买方交割，引发严重的“逼空”现象。为此，ISDA 引入了<strong>现金交割拍卖机制</strong>。违约后通过全市场公开拍卖确定债券的“市场回收价”（如面值的 30%），所有合约直接进行现金差额结算（卖方赔付剩余 70%）。这一机制彻底解决了实物短缺问题，成为了绝对主流。</p>
+                <div class="tag-container">
+                    <span class="tag">信用事件触发</span>
+                    <span class="tag">ISDA主协议</span>
+                    <span class="tag">现金交割拍卖</span>
+                </div>
+            </section>
+
+            <section class="article-card">
+                <h2>四、 定价逻辑与数学推导</h2>
+                <p>CDS 的准确定价是金融工程的核心难题。其本质是对<strong>预期损失 (Expected Loss, EL)</strong> 的风险溢价补偿。预期损失取决于两个变量：违约概率 (PD) 和 违约损失率 (LGD，即 1 减去回收率)。公平的定价必须使未来保费的现值等于预期赔付的现值 (NPV = 0)。</p>
+                <p>在量化模型中，行业通常使用基于“危险率”（Hazard Rate）的生存曲线，结合无风险贴现率来精确定价。在简化的商业逻辑中，年度利差 Spread 近似等于 <code>PD × LGD</code>。例如，若违约概率为 2%，回收率为 40% (损失率 60%)，则 Spread 约为 120 个基点。在场外交易中，为了标准化，ISDA 模型规定了统一的首期报价，并通过前期费用（Upfront Fee）来进行差值找补。</p>
+                <div class="tag-container">
+                    <span class="tag">量化预期损失</span>
+                    <span class="tag">违约概率 PD</span>
+                    <span class="tag">Spread 利差估值</span>
+                </div>
+            </section>
+
+            <section class="article-card">
+                <h2>五、 CDS 能够解决的核心问题</h2>
+                <p>CDS 能发展成数十万亿美元的市场，因为它高效解决了多项金融痛点。首先，它是极佳的<strong>风险对冲工具</strong>，银行可以在不卖出流动性极差的底层贷款的情况下，精准剥离信用风险。其次，它提供了稀缺的<strong>合成做空机制</strong>，让投资者能在没有现券的情况下押注企业破产。</p>
+                <p>最后，CDS 市场具备强大的<strong>价格发现功能</strong>。由于其交易活跃、不受实物资产限制，CDS 利差的波动往往比现货债券价格和传统信用评级机构的反应更加敏锐、迅速，成为了宏观经济和企业信用质量最直观的“晴雨表”。</p>
+                <div class="tag-container">
+                    <span class="tag">极限风险对冲</span>
+                    <span class="tag">高效合成做空</span>
+                    <span class="tag">价格发现晴雨表</span>
+                </div>
+            </section>
+
+            <section class="article-card">
+                <h2>六、 潜在的系统性危机与道德风险</h2>
+                <p>CDS 虽然是卓越的风险管理工具，但无约束的发展使其成为了 2008 年危机的催化剂。最大的隐患是<strong>交易对手风险</strong>。例如 AIG 大量卖出针对次级房贷的 CDS，当系统性违约发生时，AIG 无力支付天文数字的赔偿金，濒临破产并危及全球金融网络。</p>
+                <p>此外，裸买空带来的<strong>乘数效应</strong>让一笔小额债券的违约可能触发数十倍的衍生品赔付资金流转，抽干市场流动性。更深层的是<strong>道德风险</strong>：某些对冲基金因为买入了天量 CDS，他们从企业“破产清算”中获得的赔偿远高于企业“存活偿债”的收益，从而在债务重组时恶意阻挠企业自救，这严重违背了金融服务实体经济的初衷。</p>
+                <div class="tag-container">
+                    <span class="tag">交易对手风险</span>
+                    <span class="tag">AIG危机教训</span>
+                    <span class="tag">重组道德风险</span>
+                </div>
+            </section>
+
+            <section class="simulator-section">
+                <div class="simulator-header">
+                    <h2>📊 CDS 定价推演与杠杆计算器</h2>
+                    <p style="color: #94a3b8;">实时调节参数，观察保费与赔付额之间极度不对称的“以小博大”杠杆效应。</p>
+                    <div class="tag-container" style="justify-content: center;">
+                        <span class="tag">交互式金融组件</span>
+                        <span class="tag">实时计算模型</span>
+                    </div>
+                </div>
+                
+                <div class="calc-grid">
+                    <div class="control-panel">
+                        <h3>⚙️ 底层资产参数设定</h3>
+                        
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label>名义本金 (Notional Amount)</label>
+                                <span class="value-display">$<span id="disp-notional">10,000,000</span></span>
+                            </div>
+                            <input type="number" id="in-notional" value="10000000" min="100000" step="100000">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label>年度违约概率 (PD)</label>
+                                <span class="value-display"><span id="disp-pd">2.0</span>%</span>
+                            </div>
+                            <input type="range" id="in-pd" min="0.1" max="30.0" step="0.1" value="2.0">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label>违约回收率 (RR)</label>
+                                <span class="value-display"><span id="disp-rr">40</span>%</span>
+                            </div>
+                            <input type="range" id="in-rr" min="0" max="100" step="1" value="40">
+                        </div>
+                    </div>
+
+                    <div class="formula-panel">
+                        <div class="calc-card card-blue">
+                            <div class="calc-title">步骤 1：理论 CDS 利差 (Spread)</div>
+                            <div class="formula-box">
+                                <div class="formula-base">Spread ≈ 违约概率(PD) × (1 - 回收率) × 10000</div>
+                                <div class="formula-dynamic">
+                                    <span>Spread =</span>
+                                    <span id="math-pd" style="color: var(--primary);">2.0%</span>
+                                    <span>× (1 - <span id="math-rr" style="color: var(--primary);">40%</span>) × 10000 =</span>
+                                    <span class="highlight-res res-blue" id="out-spread">120 bps</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="calc-card card-green">
+                            <div class="calc-title">步骤 2：买方每年支付的保费 (Annual Premium)</div>
+                            <div class="formula-box">
+                                <div class="formula-base">保费 = 名义本金 × (Spread / 10000)</div>
+                                <div class="formula-dynamic">
+                                    <span>保费 =</span>
+                                    <span id="math-notional-1" style="color: var(--success);">$10,000,000</span>
+                                    <span>× (<span id="math-spread" style="color: var(--success);">120</span> / 10000) =</span>
+                                    <span class="highlight-res res-green" id="out-premium">$120,000</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="calc-card card-red">
+                            <div class="calc-title">步骤 3：违约时卖方最高赔付 (Max Payout)</div>
+                            <div class="formula-box">
+                                <div class="formula-base">赔付额 = 名义本金 × (1 - 回收率)</div>
+                                <div class="formula-dynamic">
+                                    <span>赔付额 =</span>
+                                    <span id="math-notional-2" style="color: var(--danger);">$10,000,000</span>
+                                    <span>× (1 - <span id="math-rr-2" style="color: var(--danger);">40%</span>) =</span>
+                                    <span class="highlight-res res-red" id="out-payout">$6,000,000</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CDS 计算器逻辑
+        // ==========================================
+        const inNotional = document.getElementById('in-notional');
+        const inPd = document.getElementById('in-pd');
+        const inRr = document.getElementById('in-rr');
+
+        const formatMoney = (num) => parseFloat(num).toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+        function updateCalculations() {
+            const notional = parseFloat(inNotional.value) || 0;
+            const pd = parseFloat(inPd.value);
+            const rr = parseFloat(inRr.value);
+
+            document.getElementById('disp-notional').innerText = formatMoney(notional);
+            document.getElementById('disp-pd').innerText = pd.toFixed(1);
+            document.getElementById('disp-rr').innerText = rr;
+
+            const pdDecimal = pd / 100;
+            const lgdDecimal = 1 - (rr / 100);
+            
+            const spreadBps = Math.round(pdDecimal * lgdDecimal * 10000);
+            const annualPremium = notional * (spreadBps / 10000);
+            const maxPayout = notional * lgdDecimal;
+
+            document.getElementById('math-pd').innerText = pd.toFixed(1) + '%';
+            document.getElementById('math-rr').innerText = rr + '%';
+            document.getElementById('math-rr-2').innerText = rr + '%';
+            document.getElementById('math-notional-1').innerText = '$' + formatMoney(notional);
+            document.getElementById('math-notional-2').innerText = '$' + formatMoney(notional);
+            document.getElementById('math-spread').innerText = spreadBps;
+
+            document.getElementById('out-spread').innerText = spreadBps + ' bps';
+            document.getElementById('out-premium').innerText = '$' + formatMoney(annualPremium);
+            document.getElementById('out-payout').innerText = '$' + formatMoney(maxPayout);
+        }
+
+        [inNotional, inPd, inRr].forEach(el => el.addEventListener('input', updateCalculations));
+        updateCalculations();
+
+        // ==========================================
+        // 2. 星空背景与鼠标排斥力场交互
+        // ==========================================
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width, height;
+        let stars = [];
+        const mouse = { x: null, y: null };
+
+        // 监听鼠标位置
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        // 鼠标移出屏幕
+        window.addEventListener('mouseout', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initStars();
+        }
+        window.addEventListener('resize', resize);
+
+        // 星星类
+        class Star {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.radius = Math.random() * 1.5;
+                this.alpha = Math.random();
+                this.alphaChange = (Math.random() * 0.02) - 0.01;
+                this.vy = -(Math.random() * 0.2 + 0.05); // 基础上升速度
+            }
+
+            update() {
+                // 1. 闪烁逻辑
+                this.alpha += this.alphaChange;
+                if(this.alpha <= 0) { this.alpha = 0; this.alphaChange *= -1; }
+                if(this.alpha >= 1) { this.alpha = 1; this.alphaChange *= -1; }
+                
+                // 2. 自然上升
+                this.y += this.vy;
+
+                // 3. 鼠标排斥交互核心逻辑
+                if (mouse.x !== null && mouse.y !== null) {
+                    const dx = this.x - mouse.x;
+                    const dy = this.y - mouse.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    // 扩大排斥力场范围，使其与庞大的光晕相匹配
+                    const repelRadius = 250; 
+
+                    if (dist < repelRadius && dist > 0) {
+                        // 距离越近，排斥力越强
+                        const force = (repelRadius - dist) / repelRadius;
+                        // 推开星星 (保持 1.5 的缓和推力)
+                        this.x += (dx / dist) * force * 1.5; 
+                        this.y += (dy / dist) * force * 1.5;
+                    }
+                }
+
+                // 4. 边界处理，防止星星飞出屏幕回不来
+                if (this.x < 0) this.x = width;
+                if (this.x > width) this.x = 0;
+                if (this.y < 0) {
+                    this.y = height;
+                    this.x = Math.random() * width;
+                }
+                if (this.y > height) this.y = 0;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                ctx.fill();
+            }
+        }
+
+        function initStars() {
+            stars = [];
+            // 大幅增加星星密度
+            const numStars = Math.floor((width * height) / 1200); 
+            for (let i = 0; i < numStars; i++) {
+                stars.push(new Star());
+            }
+        }
+
+        function animate() {
+            // 清空画布
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, width, height);
+
+            // 更新并绘制每一颗星星
+            stars.forEach(s => {
+                s.update();
+                s.draw();
+            });
+
+            // 绘制极致广阔、如星云般薄透的鼠标跟随光晕
+            if (mouse.x !== null && mouse.y !== null) {
+                // 再次扩大波及范围，从 600 跃升至 900
+                const gradient = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 900);
+                
+                // 为了适应这么大的范围，进一步压低中心透明度，让光晕如薄雾般发散
+                gradient.addColorStop(0, 'rgba(255, 235, 100, 0.04)');   // 中心微光
+                gradient.addColorStop(0.2, 'rgba(255, 220, 50, 0.02)');  // 极柔和的初段过渡
+                gradient.addColorStop(0.5, 'rgba(255, 200, 0, 0.008)');  // 几乎不可见的中段
+                gradient.addColorStop(0.8, 'rgba(255, 200, 0, 0.001)');  // 极度延伸的透明尾迹
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');            // 完全融入黑暗
+
+                ctx.globalCompositeOperation = 'source-over'; 
+                ctx.beginPath();
+                ctx.arc(mouse.x, mouse.y, 900, 0, Math.PI * 2);
+                ctx.fillStyle = gradient;
+                ctx.fill();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // 启动背景动画
+        resize();
+        animate();
+    </script>
+</body>
+</html>
